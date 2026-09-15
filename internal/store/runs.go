@@ -68,3 +68,26 @@ func (s *Store) CreateRun(ctx context.Context, goal string, budget int) (model.R
 	}
 	return model.Run{ID: runID}, nil
 }
+
+func (s *Store) DueOutbox(ctx context.Context, limit int) ([]model.OutboxRow, error) {
+	rows, err := s.pool.Query(ctx, `SELECT id, routing_key, payload FROM outbox ORDER BY id LIMIT $1`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var result []model.OutboxRow
+	for rows.Next() {
+		var row model.OutboxRow
+		if err := rows.Scan(&row.ID, &row.RoutingKey, &row.Payload); err != nil {
+			return nil, err
+		}
+		result = append(result, row)
+	}
+	return result, rows.Err()
+}
+
+func (s *Store) DeleteOutbox(ctx context.Context, id int64) error {
+	_, err := s.pool.Exec(ctx, `DELETE FROM outbox WHERE id = $1`, id)
+	return err
+}
