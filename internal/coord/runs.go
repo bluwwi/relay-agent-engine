@@ -10,10 +10,15 @@ import (
 	"strings"
 
 	"relay-agent-engine/internal/model"
+	"relay-agent-engine/internal/store"
 )
 
 type RunCreator interface {
 	CreateRun(ctx context.Context, goal string, budget int) (model.Run, error)
+}
+
+type RunReader interface {
+	RunStatus(ctx context.Context, runID string) (model.RunStatusView, error)
 }
 
 func RunsHandler(runs RunCreator, workspaceRoot string, budget int) http.Handler {
@@ -59,5 +64,33 @@ func RunsHandler(runs RunCreator, workspaceRoot string, budget int) http.Handler
 		}{RunID: run.ID}); err != nil && !errors.Is(err, context.Canceled) {
 			return
 		}
+	})
+}
+
+// RunHandler serves the persisted state of one run so the frontend can poll
+// until the run reaches a terminal status.
+func RunHandler(runs RunReader) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			w.Header().Set("Allow", http.MethodGet)
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		runID := r.PathValue("id")
+		if runID == "" {
+			http.Error(w, "run ID is required", http.StatusBadRequest)
+			return
+		}
+		view, err := runs.RunStatus(r.Context(), runID)
+		if errors.Is(err, store.ErrTaskNotFound) {
+			http.Error(w, "run not found", http.StatusNotFound)
+			return
+		}
+		if err != nil {
+			http.Error(w, "run unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(view)
 	})
 }

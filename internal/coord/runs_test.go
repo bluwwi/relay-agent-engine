@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"relay-agent-engine/internal/model"
+	"relay-agent-engine/internal/store"
 )
 
 type fakeRunCreator struct {
@@ -115,6 +116,92 @@ func TestRunsHandlerRejectsInvalidRequests(t *testing.T) {
 			}
 			if entries, _ := os.ReadDir(root); len(entries) != 0 {
 				t.Fatalf("workspace root is not empty: %v", entries)
+			}
+		})
+	}
+}
+
+type fakeRunReader struct {
+	view  model.RunStatusView
+	err   error
+	calls int
+	gotID string
+}
+
+func (f *fakeRunReader) RunStatus(_ context.Context, runID string) (model.RunStatusView, error) {
+	f.calls++
+	f.gotID = runID
+	if f.err != nil {
+		return model.RunStatusView{}, f.err
+	}
+	return f.view, nil
+}
+
+func TestRunHandlerReturnsPersistedRunStatus(t *testing.T) {
+	reader := &fakeRunReader{view: model.RunStatusView{
+		ID: "run-1", Status: model.RunCompleted, TaskStatus: model.StatusCompleted, Result: "answer",
+	}}
+	handler := RunHandler(reader)
+	request := httptest.NewRequest(http.MethodGet, "/runs/run-1", nil)
+	request.SetPathValue("id", "run-1")
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body=%s", response.Code, response.Body)
+	}
+	if ct := response.Header().Get("Content-Type"); ct != "application/json" {
+		t.Fatalf("Content-Type = %q, want application/json", ct)
+	}
+	var body model.RunStatusView
+	if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body.ID != "run-1" || body.Status != model.RunCompleted || body.TaskStatus != model.StatusCompleted || body.Result != "answer" {
+		t.Fatalf("body = %+v", body)
+	}
+	if reader.calls != 1 || reader.gotID != "run-1" {
+		t.Fatalf("reader calls=%d gotID=%q; want 1, run-1", reader.calls, reader.gotID)
+	}
+}
+
+func TestRunHandlerErrors(t *testing.T) {
+	cases := []struct {
+		name       string
+		method     string
+		path       string
+		runID      string
+		reader     *fakeRunReader
+		wantStatus int
+		wantAllow  string
+		wantCalls  int
+	}{
+		{"not found", http.MethodGet, "/runs/missing", "missing", &fakeRunReader{err: store.ErrTaskNotFound}, http.StatusNotFound, "", 1},
+		{"store failure", http.MethodGet, "/runs/run-1", "run-1", &fakeRunReader{err: errors.New("db down")}, http.StatusServiceUnavailable, "", 1},
+		{"wrong method", http.MethodPost, "/runs/run-1", "run-1", &fakeRunReader{}, http.StatusMethodNotAllowed, http.MethodGet, 0},
+		{"missing id", http.MethodGet, "/runs/", "", &fakeRunReader{}, http.StatusBadRequest, "", 0},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			handler := RunHandler(tc.reader)
+			request := httptest.NewRequest(tc.method, tc.path, nil)
+			if tc.runID != "" {
+				request.SetPathValue("id", tc.runID)
+			}
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, request)
+
+			if response.Code != tc.wantStatus {
+				t.Fatalf("status = %d, want %d; body=%s", response.Code, tc.wantStatus, response.Body)
+			}
+			if tc.wantAllow != "" {
+				if got := response.Header().Get("Allow"); got != tc.wantAllow {
+					t.Fatalf("Allow = %q, want %q", got, tc.wantAllow)
+				}
+			}
+			if tc.reader.calls != tc.wantCalls {
+				t.Fatalf("reader calls = %d, want %d", tc.reader.calls, tc.wantCalls)
 			}
 		})
 	}

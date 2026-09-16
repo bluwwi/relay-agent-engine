@@ -13,12 +13,18 @@ import (
 	"time"
 
 	"relay-agent-engine/internal/model"
+	"relay-agent-engine/internal/store"
 )
 
 type stubRuns struct {
 	gotGoal   string
 	gotBudget int
 	err       error
+
+	view        model.RunStatusView
+	statusErr   error
+	statusCalls int
+	gotRunID    string
 }
 
 func (s *stubRuns) CreateRun(_ context.Context, goal string, budget int) (model.Run, error) {
@@ -27,6 +33,15 @@ func (s *stubRuns) CreateRun(_ context.Context, goal string, budget int) (model.
 		return model.Run{}, s.err
 	}
 	return model.Run{ID: "run-7"}, nil
+}
+
+func (s *stubRuns) RunStatus(_ context.Context, runID string) (model.RunStatusView, error) {
+	s.statusCalls++
+	s.gotRunID = runID
+	if s.statusErr != nil {
+		return model.RunStatusView{}, s.statusErr
+	}
+	return s.view, nil
 }
 
 type stubWorkers struct {
@@ -81,6 +96,27 @@ func TestNewMuxRoutes(t *testing.T) {
 			wantStatus: http.StatusMethodNotAllowed,
 		},
 		{
+			name:       "get run status",
+			method:     http.MethodGet,
+			path:       "/runs/run-7",
+			runs:       &stubRuns{view: model.RunStatusView{ID: "run-7", Status: model.RunActive, TaskStatus: model.StatusPending}},
+			wantStatus: http.StatusOK,
+		},
+		{
+			name:       "get run status not found",
+			method:     http.MethodGet,
+			path:       "/runs/missing",
+			runs:       &stubRuns{statusErr: store.ErrTaskNotFound},
+			wantStatus: http.StatusNotFound,
+		},
+		{
+			name:       "get run status store failure",
+			method:     http.MethodGet,
+			path:       "/runs/run-7",
+			runs:       &stubRuns{statusErr: errors.New("db down")},
+			wantStatus: http.StatusServiceUnavailable,
+		},
+		{
 			name:       "get cluster",
 			method:     http.MethodGet,
 			path:       "/cluster",
@@ -108,7 +144,7 @@ func TestNewMuxRoutes(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
-			mux := newMux(tc.runs, tc.workers, 20*time.Second, root, 1000)
+			mux := newMux(tc.runs, tc.runs, tc.workers, 20*time.Second, root, 1000)
 
 			request := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
 			response := httptest.NewRecorder()
@@ -124,7 +160,7 @@ func TestNewMuxRoutes(t *testing.T) {
 func TestNewMuxRunsResponseAndWorkspace(t *testing.T) {
 	root := t.TempDir()
 	runs := &stubRuns{}
-	mux := newMux(runs, stubWorkers{}, 20*time.Second, root, 5000)
+	mux := newMux(runs, runs, stubWorkers{}, 20*time.Second, root, 5000)
 
 	request := httptest.NewRequest(http.MethodPost, "/runs", strings.NewReader(`{"goal":"  write a report  "}`))
 	response := httptest.NewRecorder()
@@ -156,7 +192,8 @@ func TestNewMuxClusterResponse(t *testing.T) {
 		{ID: "alive", Tiers: []string{"flash"}, LastHeartbeat: now.Add(-5 * time.Second)},
 		{ID: "gone", Tiers: []string{"pro"}, LastHeartbeat: now.Add(-90 * time.Second)},
 	}}
-	mux := newMux(&stubRuns{}, workers, 20*time.Second, t.TempDir(), 1)
+	runs := &stubRuns{}
+	mux := newMux(runs, runs, workers, 20*time.Second, t.TempDir(), 1)
 
 	request := httptest.NewRequest(http.MethodGet, "/cluster", nil)
 	response := httptest.NewRecorder()
@@ -176,5 +213,30 @@ func TestNewMuxClusterResponse(t *testing.T) {
 	}
 	if !body.Workers[0].Alive || body.Workers[1].Alive {
 		t.Fatalf("alive flags = %v, %v; want true, false", body.Workers[0].Alive, body.Workers[1].Alive)
+	}
+}
+
+func TestNewMuxRunStatusResponse(t *testing.T) {
+	runs := &stubRuns{view: model.RunStatusView{
+		ID: "run-7", Status: model.RunCompleted, TaskStatus: model.StatusCompleted, Result: "scripted response",
+	}}
+	mux := newMux(runs, runs, stubWorkers{}, 20*time.Second, t.TempDir(), 1)
+
+	request := httptest.NewRequest(http.MethodGet, "/runs/run-7", nil)
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, request)
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body=%s", response.Code, response.Body)
+	}
+	if runs.statusCalls != 1 || runs.gotRunID != "run-7" {
+		t.Fatalf("reader calls=%d runID=%q; want 1, run-7", runs.statusCalls, runs.gotRunID)
+	}
+	var body model.RunStatusView
+	if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body.ID != "run-7" || body.Status != model.RunCompleted || body.TaskStatus != model.StatusCompleted || body.Result != "scripted response" {
+		t.Fatalf("body = %+v", body)
 	}
 }

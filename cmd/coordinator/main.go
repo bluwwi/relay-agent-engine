@@ -10,14 +10,16 @@ import (
 	"syscall"
 	"time"
 
+	"relay-agent-engine/internal/broker"
 	"relay-agent-engine/internal/config"
 	"relay-agent-engine/internal/coord"
 	"relay-agent-engine/internal/store"
 )
 
-func newMux(runs coord.RunCreator, workers coord.WorkerReader, heartbeat time.Duration, workspaceRoot string, budget int) *http.ServeMux {
+func newMux(runs coord.RunCreator, runReader coord.RunReader, workers coord.WorkerReader, heartbeat time.Duration, workspaceRoot string, budget int) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.Handle("POST /runs", coord.RunsHandler(runs, workspaceRoot, budget))
+	mux.Handle("GET /runs/{id}", coord.RunHandler(runReader))
 	mux.Handle("GET /cluster", coord.ClusterHandler(workers, heartbeat))
 	return mux
 }
@@ -37,9 +39,38 @@ func main() {
 	}
 	defer db.Close()
 
+	queue, err := broker.Open(cfg.RabbitMQURL)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer queue.Close()
+
+	// The outbox relay ships rows written by CreateRun to RabbitMQ and only
+	// deletes them after the broker confirms.
+	relay := coord.OutboxRelay{
+		Store:             db,
+		Publisher:         queue,
+		IsConnectionError: broker.IsConnectionError,
+		Logger:            log.Default(),
+	}
+	go relay.Run(ctx)
+
+	// Results come back on their own queue and are applied to Postgres by a
+	// single applier goroutine.
+	results, err := queue.Consume(broker.ResultsQueue)
+	if err != nil {
+		log.Fatal(err)
+	}
+	applier := coord.ResultApplier{Store: db, Logger: log.Default()}
+	go func() {
+		for delivery := range results {
+			applier.Apply(ctx, broker.Delivery{Delivery: delivery})
+		}
+	}()
+
 	server := &http.Server{
 		Addr:    cfg.HTTPAddr,
-		Handler: newMux(db, db, cfg.Heartbeat, cfg.WorkspaceRoot, cfg.RunTokenBudget),
+		Handler: newMux(db, db, db, cfg.Heartbeat, cfg.WorkspaceRoot, cfg.RunTokenBudget),
 	}
 
 	go func() {
