@@ -14,14 +14,17 @@ type RunStatusView struct {
 }
 
 type Task struct {
-	ID          string
-	RunID       string
-	Prompt      string
-	ModelTier   string
-	Attempt     int
-	Status      TaskStatus
-	AssignedTo  string
-	LeaseExpiry time.Time
+	ID           string
+	RunID        string
+	Prompt       string
+	ModelTier    string
+	Attempt      int
+	Status       TaskStatus
+	AssignedTo   string
+	LeaseExpiry  time.Time
+	Depth        int
+	ChildResults string
+	SpawnRounds  int
 }
 
 type Dispatch struct {
@@ -44,7 +47,19 @@ type OutcomeKind string
 
 const OutcomeCompleted OutcomeKind = "completed"
 
+type ChildSpec struct {
+	Prompt    string `json:"prompt"`
+	ModelTier string `json:"model_tier"`
+}
+
+const OutcomeSpawned OutcomeKind = "spawned"
+const OutcomeFailed OutcomeKind = "failed"
+
 type Outcome struct {
+	Children  []ChildSpec `json:"children,omitempty"`
+	Error     string      `json:"error,omitempty"`
+	Permanent bool        `json:"permanent,omitempty"`
+
 	TaskID   string      `json:"task_id"`
 	RunID    string      `json:"run_id"`
 	Attempt  int         `json:"attempt"`

@@ -1,14 +1,17 @@
 package llm
 
-import "context"
+import (
+	"context"
+	"relay-agent-engine/internal/model"
+)
 
 type Role string
 
 const RoleUser Role = "user"
 
 type Message struct {
-	Role    Role
-	Content string
+	Role    Role   `json:"role"`
+	Content string `json:"content"`
 }
 
 type Usage struct {
@@ -18,8 +21,10 @@ type Usage struct {
 }
 
 type Step struct {
-	Result string
-	Usage  Usage
+	Children []model.ChildSpec
+	ToolCall string
+	Result   string
+	Usage    Usage
 }
 
 type Model interface {
