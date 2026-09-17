@@ -45,10 +45,14 @@ func main() {
 		heartbeats <- worker.RunHeartbeats(ctx, db, cfg.WorkerID, cfg.WorkerTiers, func() int { return int(inFlight.Load()) }, cfg.Heartbeat)
 	}()
 
+	var provider llm.Model = llm.NewScripted(nil, nil)
+	if cfg.DeepSeekAPIKey != "" {
+		provider = llm.NewDeepSeek(cfg.DeepSeekAPIKey, cfg.DeepSeekBaseURL)
+	}
 	processor := worker.Processor{
 		Store:             db,
 		Publisher:         queue,
-		Model:             llm.NewScripted(nil, nil),
+		Model:             provider,
 		WorkerID:          cfg.WorkerID,
 		Lease:             cfg.Lease,
 		HeartbeatInterval: cfg.Heartbeat,
