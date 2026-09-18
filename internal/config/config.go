@@ -116,6 +116,9 @@ func (c Config) validate() error {
 			return fmt.Errorf("WORKER_TIERS: unknown tier %q (want flash or pro)", t)
 		}
 	}
+	if c.MaxAttempts < 1 || c.MaxChildren < 1 || c.MaxDepth < 0 || c.MaxTurns < 1 || c.EstTokensPerTask < 1 {
+		return fmt.Errorf("invalid task limits or token estimate")
+	}
 	if c.RunTokenBudget <= 0 {
 		return fmt.Errorf("RUN_TOKEN_BUDGET must be positive")
 	}
