@@ -39,8 +39,6 @@ type Config struct {
 	RunTokenBudget   int
 	EstTokensPerTask int
 
-	WorkspaceRoot string
-
 	HTTPAddr string
 }
 
@@ -80,8 +78,6 @@ func Load() (Config, error) {
 
 		RunTokenBudget:   num("RUN_TOKEN_BUDGET", 200000),
 		EstTokensPerTask: num("EST_TOKENS_PER_TASK", 8000),
-
-		WorkspaceRoot: env("WORKSPACE_ROOT", "./.workspace"),
 
 		HTTPAddr: env("HTTP_ADDR", "127.0.0.1:8080"),
 	}

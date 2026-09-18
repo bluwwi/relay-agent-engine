@@ -16,9 +16,9 @@ import (
 	"relay-agent-engine/internal/store"
 )
 
-func newMux(runs coord.RunCreator, runReader coord.RunReader, workers coord.WorkerReader, heartbeat time.Duration, workspaceRoot string, budget int) *http.ServeMux {
+func newMux(runs coord.RunCreator, runReader coord.RunReader, workers coord.WorkerReader, heartbeat time.Duration, budget int) *http.ServeMux {
 	mux := http.NewServeMux()
-	mux.Handle("POST /runs", coord.RunsHandler(runs, workspaceRoot, budget))
+	mux.Handle("POST /runs", coord.RunsHandler(runs, budget))
 	mux.Handle("GET /runs/{id}", coord.RunHandler(runReader))
 	mux.Handle("GET /cluster", coord.ClusterHandler(workers, heartbeat))
 	return mux
@@ -70,7 +70,7 @@ func main() {
 
 	server := &http.Server{
 		Addr:    cfg.HTTPAddr,
-		Handler: newMux(db, db, db, cfg.Heartbeat, cfg.WorkspaceRoot, cfg.RunTokenBudget),
+		Handler: newMux(db, db, db, cfg.Heartbeat, cfg.RunTokenBudget),
 	}
 
 	go func() {

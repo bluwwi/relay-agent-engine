@@ -6,8 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -36,10 +34,10 @@ func (f *fakeRunCreator) CreateRun(_ context.Context, goal string, budget int) (
 	return model.Run{ID: id}, nil
 }
 
-func TestRunsHandlerCreatesRunAndWorkspace(t *testing.T) {
-	root := t.TempDir()
+func TestRunsHandlerCreatesRun(t *testing.T) {
+
 	creator := &fakeRunCreator{runID: "run-42"}
-	handler := RunsHandler(creator, root, 123)
+	handler := RunsHandler(creator, 123)
 
 	request := httptest.NewRequest(http.MethodPost, "/runs", strings.NewReader(`{"goal":"  write a note  "}`))
 	response := httptest.NewRecorder()
@@ -66,9 +64,7 @@ func TestRunsHandlerCreatesRunAndWorkspace(t *testing.T) {
 	if creator.budget != 123 {
 		t.Fatalf("budget = %d, want 123", creator.budget)
 	}
-	if info, err := os.Stat(filepath.Join(root, "run-42")); err != nil || !info.IsDir() {
-		t.Fatalf("workspace dir missing: info=%v err=%v", info, err)
-	}
+
 }
 
 func TestRunsHandlerRejectsInvalidRequests(t *testing.T) {
@@ -91,8 +87,8 @@ func TestRunsHandlerRejectsInvalidRequests(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			root := t.TempDir()
-			handler := RunsHandler(tc.creator, root, 100)
+
+			handler := RunsHandler(tc.creator, 100)
 			request := httptest.NewRequest(tc.method, "/runs", strings.NewReader(tc.body))
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, request)
@@ -114,9 +110,7 @@ func TestRunsHandlerRejectsInvalidRequests(t *testing.T) {
 			if tc.creator.calls != wantCalls {
 				t.Fatalf("store calls = %d, want %d", tc.creator.calls, wantCalls)
 			}
-			if entries, _ := os.ReadDir(root); len(entries) != 0 {
-				t.Fatalf("workspace root is not empty: %v", entries)
-			}
+
 		})
 	}
 }

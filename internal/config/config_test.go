@@ -15,7 +15,7 @@ var envKeys = []string{
 	"SEM_LIMIT_FLASH", "SEM_LIMIT_PRO", "SEM_TTL_SECONDS",
 	"CLAIM_RECLAIM_SECONDS", "STUCK_PENDING_SECONDS",
 	"RUN_TOKEN_BUDGET", "EST_TOKENS_PER_TASK",
-	"WORKSPACE_ROOT", "HTTP_ADDR",
+	"HTTP_ADDR",
 }
 
 func cleanEnv(t *testing.T) {
@@ -53,7 +53,6 @@ func TestLoadDefaults(t *testing.T) {
 		{"StuckPending", cfg.StuckPending, 180 * time.Second},
 		{"RunTokenBudget", cfg.RunTokenBudget, 200000},
 		{"EstTokensPerTask", cfg.EstTokensPerTask, 8000},
-		{"WorkspaceRoot", cfg.WorkspaceRoot, "./.workspace"},
 		{"DeepSeekBaseURL", cfg.DeepSeekBaseURL, "https://api.deepseek.com"},
 		{"Tiers", strings.Join(cfg.WorkerTiers, ","), "flash,pro"},
 	}

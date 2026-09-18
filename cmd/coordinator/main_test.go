@@ -6,8 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -143,8 +141,8 @@ func TestNewMuxRoutes(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			root := t.TempDir()
-			mux := newMux(tc.runs, tc.runs, tc.workers, 20*time.Second, root, 1000)
+
+			mux := newMux(tc.runs, tc.runs, tc.workers, 20*time.Second, 1000)
 
 			request := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
 			response := httptest.NewRecorder()
@@ -157,10 +155,10 @@ func TestNewMuxRoutes(t *testing.T) {
 	}
 }
 
-func TestNewMuxRunsResponseAndWorkspace(t *testing.T) {
-	root := t.TempDir()
+func TestNewMuxRunsResponse(t *testing.T) {
+
 	runs := &stubRuns{}
-	mux := newMux(runs, runs, stubWorkers{}, 20*time.Second, root, 5000)
+	mux := newMux(runs, runs, stubWorkers{}, 20*time.Second, 5000)
 
 	request := httptest.NewRequest(http.MethodPost, "/runs", strings.NewReader(`{"goal":"  write a report  "}`))
 	response := httptest.NewRecorder()
@@ -181,9 +179,7 @@ func TestNewMuxRunsResponseAndWorkspace(t *testing.T) {
 	if runs.gotGoal != "write a report" || runs.gotBudget != 5000 {
 		t.Fatalf("store got goal=%q budget=%d", runs.gotGoal, runs.gotBudget)
 	}
-	if _, err := os.Stat(filepath.Join(root, "run-7")); err != nil {
-		t.Fatalf("workspace dir missing: %v", err)
-	}
+
 }
 
 func TestNewMuxClusterResponse(t *testing.T) {
@@ -193,7 +189,7 @@ func TestNewMuxClusterResponse(t *testing.T) {
 		{ID: "gone", Tiers: []string{"pro"}, LastHeartbeat: now.Add(-90 * time.Second)},
 	}}
 	runs := &stubRuns{}
-	mux := newMux(runs, runs, workers, 20*time.Second, t.TempDir(), 1)
+	mux := newMux(runs, runs, workers, 20*time.Second, 1)
 
 	request := httptest.NewRequest(http.MethodGet, "/cluster", nil)
 	response := httptest.NewRecorder()
@@ -220,7 +216,7 @@ func TestNewMuxRunStatusResponse(t *testing.T) {
 	runs := &stubRuns{view: model.RunStatusView{
 		ID: "run-7", Status: model.RunCompleted, TaskStatus: model.StatusCompleted, Result: "scripted response",
 	}}
-	mux := newMux(runs, runs, stubWorkers{}, 20*time.Second, t.TempDir(), 1)
+	mux := newMux(runs, runs, stubWorkers{}, 20*time.Second, 1)
 
 	request := httptest.NewRequest(http.MethodGet, "/runs/run-7", nil)
 	response := httptest.NewRecorder()
