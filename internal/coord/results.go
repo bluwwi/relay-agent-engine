@@ -13,7 +13,7 @@ import (
 // CompletionApplier is the storage operation the result consumer needs. The
 // store decides atomically whether an outcome belongs to the current attempt.
 type CompletionApplier interface {
-	ApplyCompleted(context.Context, model.Outcome) (bool, error)
+	ApplyOutcome(context.Context, model.Outcome, store.Limits) (bool, error)
 }
 
 // Delivery is the acknowledgement surface shared by the real broker delivery
@@ -27,6 +27,7 @@ type Delivery interface {
 // ResultApplier consumes worker outcomes from the results queue and records
 // them in Postgres.
 type ResultApplier struct {
+	Limits store.Limits
 	Store  CompletionApplier
 	Logger *log.Logger
 }
@@ -37,11 +38,11 @@ type ResultApplier struct {
 // attempt are acknowledged and ignored because the task already moved on.
 func (a ResultApplier) Apply(ctx context.Context, delivery Delivery) {
 	var outcome model.Outcome
-	if err := json.Unmarshal(delivery.Body(), &outcome); err != nil || outcome.Kind != model.OutcomeCompleted || outcome.TaskID == "" {
+	if err := json.Unmarshal(delivery.Body(), &outcome); err != nil || (outcome.Kind != model.OutcomeCompleted && outcome.Kind != model.OutcomeFailed && outcome.Kind != model.OutcomeSpawned) || outcome.TaskID == "" {
 		_ = delivery.Nack(false, false)
 		return
 	}
-	applied, err := a.Store.ApplyCompleted(ctx, outcome)
+	applied, err := a.Store.ApplyOutcome(ctx, outcome, a.Limits)
 	if errors.Is(err, store.ErrTaskNotFound) {
 		// Poison outcome: the task never existed, so redelivery cannot help.
 		_ = delivery.Nack(false, false)

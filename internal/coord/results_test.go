@@ -19,7 +19,7 @@ type fakeCompletionApplier struct {
 	got     model.Outcome
 }
 
-func (f *fakeCompletionApplier) ApplyCompleted(_ context.Context, outcome model.Outcome) (bool, error) {
+func (f *fakeCompletionApplier) ApplyOutcome(_ context.Context, outcome model.Outcome, _ store.Limits) (bool, error) {
 	f.calls++
 	f.got = outcome
 	return f.applied, f.err

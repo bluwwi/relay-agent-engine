@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -26,8 +25,8 @@ func (s *Store) ClaimTask(ctx context.Context, taskID, workerID string, lease ti
 		UPDATE tasks SET status = 'running', assigned_worker = $2,
 			lease_expires_at = now() + $3 * interval '1 second', updated_at = now()
 		WHERE id = $1 AND status = 'pending'
-		RETURNING id::text, run_id::text, prompt, model_tier, attempt, status, assigned_worker, lease_expires_at`,
-		taskID, workerID, lease.Seconds()).Scan(&task.ID, &task.RunID, &task.Prompt, &task.ModelTier, &task.Attempt, &task.Status, &task.AssignedTo, &task.LeaseExpiry)
+		RETURNING depth,id::text, run_id::text, prompt, model_tier, attempt, status, assigned_worker, lease_expires_at`,
+		taskID, workerID, lease.Seconds()).Scan(&task.Depth, &task.ID, &task.RunID, &task.Prompt, &task.ModelTier, &task.Attempt, &task.Status, &task.AssignedTo, &task.LeaseExpiry)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -35,6 +34,9 @@ func (s *Store) ClaimTask(ctx context.Context, taskID, workerID string, lease ti
 		return nil, err
 	}
 
+	if err := tx.QueryRow(ctx, `SELECT count(*),coalesce(jsonb_agg(result ORDER BY seq)::text,'') FROM task_events WHERE task_id=$1 AND kind='spawn' AND result IS NOT NULL`, taskID).Scan(&task.SpawnRounds, &task.ChildResults); err != nil {
+		return nil, err
+	}
 	var seq int64
 	if err := tx.QueryRow(ctx, `UPDATE runs SET next_seq = next_seq + 1 WHERE id = $1 RETURNING next_seq`, task.RunID).Scan(&seq); err != nil {
 		return nil, err
@@ -71,61 +73,4 @@ func (s *Store) HeartbeatTask(ctx context.Context, taskID, workerID string, atte
 		return model.ErrFenced
 	}
 	return nil
-}
-
-func (s *Store) ApplyCompleted(ctx context.Context, outcome model.Outcome) (applied bool, err error) {
-	if outcome.Kind != model.OutcomeCompleted {
-		return false, fmt.Errorf("unknown outcome kind %q", outcome.Kind)
-	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return false, err
-	}
-	defer tx.Rollback(ctx)
-
-	var runID string
-	err = tx.QueryRow(ctx, `
-		UPDATE tasks SET status = 'completed', result = $3, updated_at = now()
-		WHERE id = $1 AND attempt = $2 AND status = 'running'
-		RETURNING run_id::text`, outcome.TaskID, outcome.Attempt, outcome.Result).Scan(&runID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		var exists bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM tasks WHERE id = $1)`, outcome.TaskID).Scan(&exists); err != nil {
-			return false, err
-		}
-		if !exists {
-			return false, ErrTaskNotFound
-		}
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-
-	if _, err := tx.Exec(ctx, `UPDATE runs SET status = 'completed', completed_at = now(), tokens_used = tokens_used + $2, token_budget_remaining = token_budget_remaining - $2 WHERE id = $1`, runID, outcome.Usage.Total()); err != nil {
-		return false, err
-	}
-	for _, event := range []struct {
-		kind    string
-		payload map[string]any
-	}{
-		{"task_completed", map[string]any{"task_id": outcome.TaskID, "attempt": outcome.Attempt}},
-		{"run_completed", map[string]any{"task_id": outcome.TaskID}},
-	} {
-		var seq int64
-		if err := tx.QueryRow(ctx, `UPDATE runs SET next_seq = next_seq + 1 WHERE id = $1 RETURNING next_seq`, runID).Scan(&seq); err != nil {
-			return false, err
-		}
-		payload, err := json.Marshal(event.payload)
-		if err != nil {
-			return false, err
-		}
-		if _, err := tx.Exec(ctx, `INSERT INTO events (run_id, seq, type, payload) VALUES ($1, $2, $3, $4)`, runID, seq, event.kind, payload); err != nil {
-			return false, err
-		}
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return false, err
-	}
-	return true, nil
 }
