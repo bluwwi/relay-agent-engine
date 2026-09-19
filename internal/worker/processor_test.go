@@ -328,7 +328,7 @@ func TestProcessorUnclaimedTaskBranches(t *testing.T) {
 	}
 }
 
-func TestProcessorModelErrorRequeues(t *testing.T) {
+func TestProcessorPublishesModelFailure(t *testing.T) {
 	rec := &processorRecorder{}
 	store := &fakeProcessorStore{task: &model.Task{ID: "task-1", RunID: "run-1", Prompt: "hello", ModelTier: "pro"}}
 	publisher := &fakeResultPublisher{rec: rec}
@@ -340,11 +340,11 @@ func TestProcessorModelErrorRequeues(t *testing.T) {
 
 	processor.Handle(context.Background(), delivery)
 
-	if !delivery.nacked || delivery.acked || !delivery.nackRequeue {
-		t.Fatalf("delivery acked=%v nacked=%v requeue=%v; want requeue nack", delivery.acked, delivery.nacked, delivery.nackRequeue)
+	if delivery.nacked || !delivery.acked {
+		t.Fatal("failed outcome was not acknowledged")
 	}
-	if calls, _, _ := publisher.snapshot(); calls != 0 {
-		t.Fatalf("publish calls = %d; want 0", calls)
+	if calls, _, out := publisher.snapshot(); calls != 1 || out.Kind != "failed" || out.Error != "model exploded" {
+		t.Fatalf("unexpected failure outcome: %+v", out)
 	}
 	if inFlight.Load() != 0 {
 		t.Fatalf("inFlight = %d; want 0", inFlight.Load())

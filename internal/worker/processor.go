@@ -97,9 +97,12 @@ func (p Processor) Handle(ctx context.Context, delivery TaskDelivery) {
 	defer stopHeartbeat()
 	go p.heartbeat(hbCtx, abandon, task)
 
-	step, err := p.Model.Step(agentCtx, task.ModelTier, []llm.Message{{Role: llm.RoleUser, Content: task.Prompt}}, nil)
-	if err != nil {
-		p.logf("model task %s: %v", task.ID, err)
+	messages := []llm.Message{{Role: llm.RoleUser, Content: task.Prompt}}
+	if task.ChildResults != "" {
+		messages = append(messages, llm.Message{Role: llm.RoleUser, Content: "Ordered results from delegated subtasks: " + task.ChildResults})
+	}
+	step, err := p.Model.Step(agentCtx, task.ModelTier, messages, nil)
+	if agentCtx.Err() != nil {
 		_ = delivery.Nack(false, true)
 		return
 	}
@@ -107,6 +110,19 @@ func (p Processor) Handle(ctx context.Context, delivery TaskDelivery) {
 		TaskID: task.ID, RunID: task.RunID, Attempt: task.Attempt, WorkerID: p.WorkerID,
 		Kind: model.OutcomeCompleted, Result: step.Result,
 		Usage: model.Usage{PromptTokens: step.Usage.PromptTokens, CompletionTokens: step.Usage.CompletionTokens, CachedTokens: step.Usage.CachedTokens},
+	}
+	switch {
+	case err != nil:
+		p.logf("model task %s: %v", task.ID, err)
+		outcome.Kind = model.OutcomeFailed
+		outcome.Error = err.Error()
+	case step.ToolCall == "spawn" || len(step.Children) > 0:
+		outcome.Kind = model.OutcomeSpawned
+		outcome.Children = step.Children
+	case step.ToolCall != "":
+		outcome.Kind = model.OutcomeFailed
+		outcome.Permanent = true
+		outcome.Error = "unsupported tool: " + step.ToolCall
 	}
 	if err := p.Publisher.PublishJSON(ctx, "results", outcome); err != nil {
 		// Without a confirmed publish the task must stay unacked so it can be
