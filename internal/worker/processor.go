@@ -101,7 +101,7 @@ func (p Processor) Handle(ctx context.Context, delivery TaskDelivery) {
 	if task.ChildResults != "" {
 		messages = append(messages, llm.Message{Role: llm.RoleUser, Content: "Ordered results from delegated subtasks: " + task.ChildResults})
 	}
-	step, err := p.Model.Step(agentCtx, task.ModelTier, messages, nil)
+	step, err := p.Model.Step(agentCtx, task.ModelTier, task.RunID, messages, []llm.ToolSpec{llm.SpawnTool()}, nil)
 	if agentCtx.Err() != nil {
 		_ = delivery.Nack(false, true)
 		return
@@ -116,13 +116,13 @@ func (p Processor) Handle(ctx context.Context, delivery TaskDelivery) {
 		p.logf("model task %s: %v", task.ID, err)
 		outcome.Kind = model.OutcomeFailed
 		outcome.Error = err.Error()
-	case step.ToolCall == "spawn" || len(step.Children) > 0:
+	case (step.ToolCall != nil && step.ToolCall.Name == "spawn") || len(step.Children) > 0:
 		outcome.Kind = model.OutcomeSpawned
 		outcome.Children = step.Children
-	case step.ToolCall != "":
+	case step.ToolCall != nil:
 		outcome.Kind = model.OutcomeFailed
 		outcome.Permanent = true
-		outcome.Error = "unsupported tool: " + step.ToolCall
+		outcome.Error = "unsupported tool: " + step.ToolCall.Name
 	}
 	if err := p.Publisher.PublishJSON(ctx, "results", outcome); err != nil {
 		// Without a confirmed publish the task must stay unacked so it can be

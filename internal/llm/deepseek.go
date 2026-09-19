@@ -25,13 +25,19 @@ func NewDeepSeekWithClient(key, url string, client *http.Client) *DeepSeek {
 	return &DeepSeek{key, strings.TrimRight(url, "/") + "/chat/completions", client}
 }
 
-var spawnTool = json.RawMessage(`{"type":"function","function":{"name":"spawn","description":"Delegate ordered subtasks to workers","parameters":{"type":"object","required":["children"],"properties":{"children":{"type":"array","items":{"type":"object","required":["prompt","model_tier"],"properties":{"prompt":{"type":"string"},"model_tier":{"type":"string","enum":["flash","pro"]}}}}}}}}`)
-
-func (d *DeepSeek) Step(ctx context.Context, tier string, messages []Message, onToken func(string)) (Step, error) {
+func (d *DeepSeek) Step(ctx context.Context, tier, runID string, messages []Message, tools []ToolSpec, onToken func(string)) (Step, error) {
 	if d.key == "" {
 		return Step{}, errors.New("DeepSeek API key is required")
 	}
-	body, err := json.Marshal(map[string]any{"model": "deepseek-v4-" + tier, "messages": messages, "stream": true, "stream_options": map[string]bool{"include_usage": true}, "tools": []json.RawMessage{spawnTool}, "temperature": 0})
+	request := map[string]any{"model": "deepseek-v4-" + tier, "messages": messages, "stream": true, "stream_options": map[string]bool{"include_usage": true}, "metadata": map[string]string{"run_id": runID}, "temperature": 0}
+	if len(tools) > 0 {
+		functions := make([]map[string]any, 0, len(tools))
+		for _, tool := range tools {
+			functions = append(functions, map[string]any{"type": "function", "function": tool})
+		}
+		request["tools"] = functions
+	}
+	body, err := json.Marshal(request)
 	if err != nil {
 		return Step{}, err
 	}
@@ -64,8 +70,10 @@ func readStream(r io.Reader, onToken func(string)) (Step, error) {
 		line = strings.TrimSpace(line)
 		if line == "[DONE]" {
 			step.Result = answer.String()
-			step.ToolCall = name.String()
-			if step.ToolCall == "spawn" {
+			if name.Len() > 0 {
+				step.ToolCall = &ToolCall{Name: name.String(), Args: json.RawMessage(args.String())}
+			}
+			if name.String() == "spawn" {
 				var request struct{ Children json.RawMessage }
 				if err := json.Unmarshal([]byte(args.String()), &request); err != nil {
 					return Step{}, err

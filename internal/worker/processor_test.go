@@ -153,7 +153,7 @@ type fakeProcessorModel struct {
 	handle func(ctx context.Context) (llm.Step, error)
 }
 
-func (m *fakeProcessorModel) Step(ctx context.Context, tier string, messages []llm.Message, _ func(string)) (llm.Step, error) {
+func (m *fakeProcessorModel) Step(ctx context.Context, tier, _ string, messages []llm.Message, _ []llm.ToolSpec, _ func(string)) (llm.Step, error) {
 	m.mu.Lock()
 	m.calls++
 	m.tier = tier

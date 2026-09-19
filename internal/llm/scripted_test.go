@@ -9,11 +9,11 @@ import (
 
 func TestScriptedReturnsConfiguredSteps(t *testing.T) {
 	model := NewScripted([]Step{{Result: "first"}, {Result: "second"}}, nil)
-	first, err := model.Step(context.Background(), "pro", nil, nil)
+	first, err := model.Step(context.Background(), "pro", "run", nil, nil, nil)
 	if err != nil {
 		t.Fatalf("first step: %v", err)
 	}
-	second, err := model.Step(context.Background(), "pro", nil, nil)
+	second, err := model.Step(context.Background(), "pro", "run", nil, nil, nil)
 	if err != nil {
 		t.Fatalf("second step: %v", err)
 	}
@@ -27,7 +27,7 @@ func TestScriptedReturnsConfiguredSteps(t *testing.T) {
 
 func TestScriptedDefaultsToScriptedResponse(t *testing.T) {
 	model := NewScripted(nil, nil)
-	step, err := model.Step(context.Background(), "flash", nil, nil)
+	step, err := model.Step(context.Background(), "flash", "run", nil, nil, nil)
 	if err != nil {
 		t.Fatalf("step: %v", err)
 	}
@@ -39,7 +39,7 @@ func TestScriptedDefaultsToScriptedResponse(t *testing.T) {
 func TestScriptedRepeatsLastStepWhenExhausted(t *testing.T) {
 	model := NewScripted([]Step{{Result: "only"}}, nil)
 	for i := 0; i < 3; i++ {
-		step, err := model.Step(context.Background(), "pro", nil, nil)
+		step, err := model.Step(context.Background(), "pro", "run", nil, nil, nil)
 		if err != nil {
 			t.Fatalf("step %d: %v", i, err)
 		}
@@ -55,7 +55,7 @@ func TestScriptedRepeatsLastStepWhenExhausted(t *testing.T) {
 func TestScriptedReturnsError(t *testing.T) {
 	boom := errors.New("boom")
 	model := NewScripted(nil, boom)
-	if _, err := model.Step(context.Background(), "pro", nil, nil); !errors.Is(err, boom) {
+	if _, err := model.Step(context.Background(), "pro", "run", nil, nil, nil); !errors.Is(err, boom) {
 		t.Fatalf("err = %v; want boom", err)
 	}
 }
@@ -64,7 +64,7 @@ func TestScriptedRespectsCancelledContext(t *testing.T) {
 	model := NewScripted(nil, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := model.Step(ctx, "pro", nil, nil); !errors.Is(err, context.Canceled) {
+	if _, err := model.Step(ctx, "pro", "run", nil, nil, nil); !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v; want context.Canceled", err)
 	}
 	if model.Calls() != 0 {
@@ -75,7 +75,7 @@ func TestScriptedRespectsCancelledContext(t *testing.T) {
 func TestScriptedStreamsTokens(t *testing.T) {
 	model := NewScripted([]Step{{Result: "hello"}}, nil)
 	var chunks []string
-	step, err := model.Step(context.Background(), "pro", nil, func(token string) {
+	step, err := model.Step(context.Background(), "pro", "run", nil, nil, func(token string) {
 		chunks = append(chunks, token)
 	})
 	if err != nil {
@@ -97,7 +97,7 @@ func TestScriptedConcurrentCallsAreCounted(t *testing.T) {
 	for i := 0; i < workers; i++ {
 		go func() {
 			defer wg.Done()
-			if _, err := model.Step(context.Background(), "pro", nil, nil); err != nil {
+			if _, err := model.Step(context.Background(), "pro", "run", nil, nil, nil); err != nil {
 				t.Errorf("step: %v", err)
 			}
 		}()
