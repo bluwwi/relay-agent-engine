@@ -1,7 +1,7 @@
 name: relay-agent-engine
 
 x-app: &app
-  build: ..
+  pull_policy: never
   image: relay-agent-engine:local
   depends_on:
     migrate:
@@ -20,6 +20,7 @@ x-app: &app
 
 services:
   coordinator:
+    build: ..
     <<: *app
     command: ["coordinator"]
     environment:
