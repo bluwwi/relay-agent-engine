@@ -98,14 +98,18 @@ func finishTask(ctx context.Context, tx pgx.Tx, t taskState, out model.Outcome) 
 	if err != nil || pending > 0 {
 		return err
 	}
-	if _, err = tx.Exec(ctx, `UPDATE task_events e SET result=(SELECT jsonb_agg(jsonb_build_object('prompt',prompt,'status',status,'result',result,'error',error) ORDER BY child_index) FROM tasks WHERE parent_id=e.task_id AND spawn_seq=e.seq) WHERE task_id=$1 AND kind='spawn' AND result IS NULL`, *t.parent); err != nil {
+	return resumeParent(ctx, tx, *t.parent, t.runID, tier)
+}
+func resumeParent(ctx context.Context, tx pgx.Tx, id, runID, tier string) error {
+	var err error
+	if _, err = tx.Exec(ctx, `UPDATE task_events e SET result=(SELECT jsonb_agg(jsonb_build_object('prompt',prompt,'status',status,'result',result,'error',error) ORDER BY child_index) FROM tasks WHERE parent_id=e.task_id AND spawn_seq=e.seq) WHERE task_id=$1 AND kind='spawn' AND result IS NULL`, id); err != nil {
 		return err
 	}
-	if _, err = tx.Exec(ctx, `UPDATE tasks SET status='pending',attempt=attempt+1 WHERE id=$1`, *t.parent); err != nil {
+	if _, err = tx.Exec(ctx, `UPDATE tasks SET status='pending',pending_children=0,updated_at=now(),attempt=attempt+1 WHERE id=$1`, id); err != nil {
 		return err
 	}
-	if err = enqueue(ctx, tx, *t.parent, t.runID, tier); err != nil {
+	if err = enqueue(ctx, tx, id, runID, tier); err != nil {
 		return err
 	}
-	return recordEvent(ctx, tx, t.runID, "task_unblocked", map[string]string{"task_id": *t.parent})
+	return recordEvent(ctx, tx, runID, "task_unblocked", map[string]string{"task_id": id})
 }

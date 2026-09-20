@@ -54,6 +54,20 @@ func main() {
 		Logger:            log.Default(),
 	}
 	go relay.Run(ctx)
+	go func() {
+		ticker := time.NewTicker(cfg.Heartbeat)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if err := db.Recover(ctx, cfg.StuckPending, store.Limits{MaxAttempts: cfg.MaxAttempts}); err != nil {
+					log.Printf("task recovery: %v", err)
+				}
+			}
+		}
+	}()
 
 	// Results come back on their own queue and are applied to Postgres by a
 	// single applier goroutine.
