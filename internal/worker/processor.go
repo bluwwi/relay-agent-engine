@@ -39,6 +39,7 @@ type TaskDelivery interface {
 // queue message. Ack happens last so a crash before publication gets the task
 // redelivered instead of losing it.
 type Processor struct {
+	Journal           Journal
 	Store             TaskStore
 	Publisher         ResultPublisher
 	Model             llm.Model
@@ -101,7 +102,7 @@ func (p Processor) Handle(ctx context.Context, delivery TaskDelivery) {
 	if task.ChildResults != "" {
 		messages = append(messages, llm.Message{Role: llm.RoleUser, Content: "Ordered results from delegated subtasks: " + task.ChildResults})
 	}
-	step, err := p.Model.Step(agentCtx, task.ModelTier, task.RunID, messages, []llm.ToolSpec{llm.SpawnTool()}, nil)
+	step, err := p.modelStep(agentCtx, task, 0, messages, []llm.ToolSpec{llm.SpawnTool()})
 	if agentCtx.Err() != nil {
 		_ = delivery.Nack(false, true)
 		return
@@ -116,6 +117,7 @@ func (p Processor) Handle(ctx context.Context, delivery TaskDelivery) {
 		p.logf("model task %s: %v", task.ID, err)
 		outcome.Kind = model.OutcomeFailed
 		outcome.Error = err.Error()
+		outcome.Permanent = errors.Is(err, model.ErrNonDeterministic) || errors.Is(err, model.ErrPermanent)
 	case (step.ToolCall != nil && step.ToolCall.Name == "spawn") || len(step.Children) > 0:
 		outcome.Kind = model.OutcomeSpawned
 		outcome.Children = step.Children
