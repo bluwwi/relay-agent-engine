@@ -9,9 +9,9 @@ import (
 )
 
 type taskState struct {
-	runID, tier, status, owner       string
-	parent                           *string
-	attempt, depth, rounds, reserved int
+	runID, tier, status, owner             string
+	parent                                 *string
+	base, attempt, depth, rounds, reserved int
 }
 
 func (s *Store) ApplyOutcome(ctx context.Context, out model.Outcome, l Limits) (bool, error) {
@@ -21,7 +21,7 @@ func (s *Store) ApplyOutcome(ctx context.Context, out model.Outcome, l Limits) (
 	}
 	defer tx.Rollback(ctx)
 	var t taskState
-	err = tx.QueryRow(ctx, `SELECT run_id::text,model_tier,status,coalesce(assigned_worker,''),parent_id::text,attempt,depth,reserved_tokens FROM tasks WHERE id=$1 FOR UPDATE`, out.TaskID).Scan(&t.runID, &t.tier, &t.status, &t.owner, &t.parent, &t.attempt, &t.depth, &t.reserved)
+	err = tx.QueryRow(ctx, `SELECT run_id::text,model_tier,status,coalesce(assigned_worker,''),parent_id::text,attempt,depth,reserved_tokens,replay_base FROM tasks WHERE id=$1 FOR UPDATE`, out.TaskID).Scan(&t.runID, &t.tier, &t.status, &t.owner, &t.parent, &t.attempt, &t.depth, &t.reserved, &t.base)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, ErrTaskNotFound
 	}
@@ -50,7 +50,7 @@ func (s *Store) ApplyOutcome(ctx context.Context, out model.Outcome, l Limits) (
 	case model.OutcomeSpawned:
 		err = spawnChildren(ctx, tx, out, t.depth, t.rounds, l.Estimate)
 	case model.OutcomeCompleted, model.OutcomeFailed:
-		if out.Kind == model.OutcomeFailed && !out.Permanent && t.attempt+1-t.rounds < l.MaxAttempts {
+		if out.Kind == model.OutcomeFailed && !out.Permanent && t.attempt+1-t.rounds-t.base < l.MaxAttempts {
 			_, err = tx.Exec(ctx, `UPDATE tasks SET status='pending',attempt=attempt+1,assigned_worker=NULL,lease_expires_at=NULL,error=$2,updated_at=now() WHERE id=$1`, out.TaskID, out.Error)
 			if err == nil {
 				err = enqueue(ctx, tx, out.TaskID, t.runID, t.tier)
