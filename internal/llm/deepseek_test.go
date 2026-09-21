@@ -25,7 +25,7 @@ func TestProviderStreaming(t *testing.T) {
 	defer s.Close()
 	var tokens strings.Builder
 	step, err := NewDeepSeek("test", s.URL).Step(context.Background(), "pro", "run", []Message{{Role: RoleUser, Content: "goal"}}, []ToolSpec{SpawnTool()}, func(s string) { tokens.WriteString(s) })
-	if err != nil || step.Result != "hello" || tokens.String() != step.Result || step.Usage != (Usage{7, 2, 3}) {
+	if err != nil || step.Result != "hello" || tokens.String() != step.Result || step.Usage != (Usage{10, 2, 3}) {
 		t.Fatalf("step=%+v error=%v", step, err)
 	}
 }

@@ -108,7 +108,7 @@ func readStream(r io.Reader, onToken func(string)) (Step, error) {
 			return Step{}, fmt.Errorf("DeepSeek stream: %s", chunk.Error.Message)
 		}
 		if u := chunk.Usage; u != nil {
-			step.Usage = Usage{PromptTokens: u.Prompt - u.Cached, CompletionTokens: u.Completion, CachedTokens: u.Cached}
+			step.Usage = Usage{PromptTokens: u.Prompt, CompletionTokens: u.Completion, CachedTokens: u.Cached}
 		}
 		for _, choice := range chunk.Choices {
 			delta := choice.Delta

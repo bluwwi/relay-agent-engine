@@ -61,7 +61,7 @@ func TestResultApplierAppliesAndAcknowledges(t *testing.T) {
 	if applier.calls != 1 {
 		t.Fatalf("store calls = %d; want 1", applier.calls)
 	}
-	if applier.got.TaskID != "task-1" || applier.got.Attempt != 2 || applier.got.Result != "answer" || applier.got.Usage.Total() != 8 {
+	if applier.got.TaskID != "task-1" || applier.got.Attempt != 2 || applier.got.Result != "answer" || applier.got.Usage.Total() != 7 {
 		t.Fatalf("outcome = %+v", applier.got)
 	}
 	if logs.Len() != 0 {

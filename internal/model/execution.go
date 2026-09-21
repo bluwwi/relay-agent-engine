@@ -40,7 +40,7 @@ type Usage struct {
 }
 
 func (u Usage) Total() int {
-	return u.PromptTokens + u.CompletionTokens + u.CachedTokens
+	return u.PromptTokens + u.CompletionTokens
 }
 
 type OutcomeKind string
