@@ -49,7 +49,7 @@ func main() {
 	if cfg.DeepSeekAPIKey != "" {
 		provider = llm.NewDeepSeek(cfg.DeepSeekAPIKey, cfg.DeepSeekBaseURL)
 	}
-	processor := worker.Processor{Journal: db,
+	processor := worker.Processor{Journal: db, MaxTurns: cfg.MaxTurns,
 		Store:             db,
 		Publisher:         queue,
 		Model:             provider,

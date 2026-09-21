@@ -17,6 +17,7 @@ const (
 )
 
 type ToolCall struct {
+	ID   string
 	Name string
 	Args json.RawMessage
 }
@@ -31,9 +32,10 @@ func SpawnTool() ToolSpec {
 }
 
 type Message struct {
-	ToolCallID string `json:"tool_call_id,omitempty"`
-	Role       Role   `json:"role"`
-	Content    string `json:"content"`
+	ToolCalls  []ToolCall `json:"tool_calls,omitempty"`
+	ToolCallID string     `json:"tool_call_id,omitempty"`
+	Role       Role       `json:"role"`
+	Content    string     `json:"content"`
 }
 
 type Usage struct {
@@ -43,10 +45,11 @@ type Usage struct {
 }
 
 type Step struct {
-	Children []model.ChildSpec
-	ToolCall *ToolCall
-	Result   string
-	Usage    Usage
+	Children  []model.ChildSpec
+	ToolCalls []ToolCall
+	ToolCall  *ToolCall
+	Result    string
+	Usage     Usage
 }
 
 type Model interface {

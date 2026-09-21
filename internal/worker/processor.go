@@ -39,6 +39,8 @@ type TaskDelivery interface {
 // queue message. Ack happens last so a crash before publication gets the task
 // redelivered instead of losing it.
 type Processor struct {
+	Tools             ToolRunner
+	MaxTurns          int
 	Journal           Journal
 	Store             TaskStore
 	Publisher         ResultPublisher
@@ -102,7 +104,7 @@ func (p Processor) Handle(ctx context.Context, delivery TaskDelivery) {
 	if task.ChildResults != "" {
 		messages = append(messages, llm.Message{Role: llm.RoleUser, Content: "Ordered results from delegated subtasks: " + task.ChildResults})
 	}
-	step, err := p.modelStep(agentCtx, task, 0, messages, []llm.ToolSpec{llm.SpawnTool()})
+	step, err := p.turns(agentCtx, task, messages)
 	if agentCtx.Err() != nil {
 		_ = delivery.Nack(false, true)
 		return

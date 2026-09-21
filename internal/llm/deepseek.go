@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"relay-agent-engine/internal/model"
 	"strings"
 	"time"
 )
@@ -29,7 +30,7 @@ func (d *DeepSeek) Step(ctx context.Context, tier, runID string, messages []Mess
 	if d.key == "" {
 		return Step{}, errors.New("DeepSeek API key is required")
 	}
-	request := map[string]any{"model": "deepseek-v4-" + tier, "messages": messages, "stream": true, "stream_options": map[string]bool{"include_usage": true}, "metadata": map[string]string{"run_id": runID}, "temperature": 0}
+	request := map[string]any{"model": "deepseek-v4-" + tier, "messages": providerMessages(messages), "stream": true, "stream_options": map[string]bool{"include_usage": true}, "metadata": map[string]string{"run_id": runID}, "temperature": 0}
 	if len(tools) > 0 {
 		functions := make([]map[string]any, 0, len(tools))
 		for _, tool := range tools {
@@ -58,7 +59,9 @@ func (d *DeepSeek) Step(ctx context.Context, tier, runID string, messages []Mess
 	return readStream(res.Body, onToken)
 }
 func readStream(r io.Reader, onToken func(string)) (Step, error) {
-	var answer, name, args strings.Builder
+	var answer strings.Builder
+	type partial struct{ id, name, args strings.Builder }
+	calls := map[int]*partial{}
 	var step Step
 	scan := bufio.NewScanner(r)
 	scan.Buffer(make([]byte, 4096), 4<<20)
@@ -70,16 +73,27 @@ func readStream(r io.Reader, onToken func(string)) (Step, error) {
 		line = strings.TrimSpace(line)
 		if line == "[DONE]" {
 			step.Result = answer.String()
-			if name.Len() > 0 {
-				step.ToolCall = &ToolCall{Name: name.String(), Args: json.RawMessage(args.String())}
-			}
-			if name.String() == "spawn" {
-				var request struct{ Children json.RawMessage }
-				if err := json.Unmarshal([]byte(args.String()), &request); err != nil {
-					return Step{}, err
+			for i := 0; i < len(calls); i++ {
+				c := calls[i]
+				if c == nil || c.name.Len() == 0 || !json.Valid([]byte(c.args.String())) {
+					return Step{}, errors.New("invalid streamed tool call")
 				}
-				if err := json.Unmarshal(request.Children, &step.Children); err != nil {
-					return Step{}, err
+				call := ToolCall{ID: c.id.String(), Name: c.name.String(), Args: json.RawMessage(c.args.String())}
+				if call.Name == "spawn" {
+					if len(calls) != 1 {
+						return Step{}, errors.New("spawn requires its own turn")
+					}
+					var request struct{ Children []model.ChildSpec }
+					if err := json.Unmarshal(call.Args, &request); err != nil {
+						return Step{}, err
+					}
+					step.Children = request.Children
+					step.ToolCall = &call
+				} else {
+					if call.ID == "" {
+						return Step{}, errors.New("missing tool call ID")
+					}
+					step.ToolCalls = append(step.ToolCalls, call)
 				}
 			}
 			return step, nil
@@ -90,6 +104,7 @@ func readStream(r io.Reader, onToken func(string)) (Step, error) {
 				Delta struct {
 					Content string
 					Calls   []struct {
+						ID       string
 						Index    int
 						Function struct{ Name, Arguments string }
 					} `json:"tool_calls"`
@@ -117,11 +132,14 @@ func readStream(r io.Reader, onToken func(string)) (Step, error) {
 				onToken(delta.Content)
 			}
 			for _, call := range delta.Calls {
-				if call.Index != 0 {
-					return Step{}, errors.New("multiple tool calls are unsupported")
+				c := calls[call.Index]
+				if c == nil {
+					c = &partial{}
+					calls[call.Index] = c
 				}
-				name.WriteString(call.Function.Name)
-				args.WriteString(call.Function.Arguments)
+				c.id.WriteString(call.ID)
+				c.name.WriteString(call.Function.Name)
+				c.args.WriteString(call.Function.Arguments)
 			}
 		}
 	}
@@ -129,4 +147,23 @@ func readStream(r io.Reader, onToken func(string)) (Step, error) {
 		return Step{}, err
 	}
 	return Step{}, io.ErrUnexpectedEOF
+}
+
+func providerMessages(messages []Message) []map[string]any {
+	out := make([]map[string]any, 0, len(messages))
+	for _, m := range messages {
+		v := map[string]any{"role": m.Role, "content": m.Content}
+		if m.ToolCallID != "" {
+			v["tool_call_id"] = m.ToolCallID
+		}
+		if len(m.ToolCalls) > 0 {
+			var calls []map[string]any
+			for _, c := range m.ToolCalls {
+				calls = append(calls, map[string]any{"id": c.ID, "type": "function", "function": map[string]string{"name": c.Name, "arguments": string(c.Args)}})
+			}
+			v["tool_calls"] = calls
+		}
+		out = append(out, v)
+	}
+	return out
 }
