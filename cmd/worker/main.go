@@ -12,6 +12,7 @@ import (
 	"relay-agent-engine/internal/config"
 	"relay-agent-engine/internal/llm"
 	"relay-agent-engine/internal/store"
+	"relay-agent-engine/internal/tools"
 	"relay-agent-engine/internal/worker"
 )
 
@@ -49,7 +50,9 @@ func main() {
 	if cfg.DeepSeekAPIKey != "" {
 		provider = llm.NewDeepSeek(cfg.DeepSeekAPIKey, cfg.DeepSeekBaseURL)
 	}
-	processor := worker.Processor{Journal: db, MaxTurns: cfg.MaxTurns,
+	registry := tools.Registry{Tools: append(tools.Files(cfg.WorkspaceRoot), tools.Notify(cfg.NotifierURL)), Ledger: store.Effects{Store: db, Reclaim: cfg.ClaimReclaim}}
+	processor := worker.Processor{
+		Tools: registry, Journal: db, MaxTurns: cfg.MaxTurns,
 		Store:             db,
 		Publisher:         queue,
 		Model:             provider,

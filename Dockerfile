@@ -9,5 +9,6 @@ RUN CGO_ENABLED=0 GOBIN=/out go install ./cmd/...
 FROM alpine:3.22
 RUN apk add --no-cache ca-certificates
 COPY --from=build /out/ /usr/local/bin/
+RUN mkdir /workspace && chown nobody:nobody /workspace
 USER nobody
 CMD ["coordinator"]

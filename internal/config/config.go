@@ -9,9 +9,11 @@ import (
 )
 
 type Config struct {
-	DatabaseURL string
-	RabbitMQURL string
-	RedisURL    string
+	WorkspaceRoot string
+	NotifierURL   string
+	DatabaseURL   string
+	RabbitMQURL   string
+	RedisURL      string
 
 	// my deepseek model key :) & my wallet -> -1$ -1$ -1$...
 	DeepSeekAPIKey  string
@@ -50,7 +52,7 @@ func (c Config) SemLimit(tier string) int {
 }
 
 func Load() (Config, error) {
-	c := Config{
+	c := Config{WorkspaceRoot: env("WORKSPACE_ROOT", "./.workspace"), NotifierURL: env("NOTIFIER_URL", "http://127.0.0.1:8090"),
 		DatabaseURL: env("DATABASE_URL", ""),
 		RabbitMQURL: env("RABBITMQ_URL", ""),
 		RedisURL:    env("REDIS_URL", ""),
@@ -118,6 +120,9 @@ func (c Config) validate() error {
 	}
 	if c.MaxAttempts < 1 || c.MaxChildren < 1 || c.MaxDepth < 0 || c.MaxTurns < 1 || c.EstTokensPerTask < 1 {
 		return fmt.Errorf("invalid task limits or token estimate")
+	}
+	if c.ClaimReclaim <= 0 {
+		return fmt.Errorf("CLAIM_RECLAIM_SECONDS must be positive")
 	}
 	if c.RunTokenBudget <= 0 {
 		return fmt.Errorf("RUN_TOKEN_BUDGET must be positive")
