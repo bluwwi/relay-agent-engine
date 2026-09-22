@@ -13,27 +13,28 @@ import (
 	"time"
 )
 
-func TestThreeChildSpawnFanIn(t *testing.T) {
+func integrationStore(t *testing.T) (*Store, context.Context) {
+	t.Helper()
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
 		t.Skip("set TEST_DATABASE_URL for PostgreSQL integration")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
+	t.Cleanup(cancel)
 	admin, err := Open(ctx, url)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer admin.Close()
+	t.Cleanup(admin.Close)
 	schema := "phase5_" + strings.ReplaceAll(uuid.NewString(), "-", "")
 	if _, err = admin.pool.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
 		t.Fatal(err)
 	}
-	defer func() {
+	t.Cleanup(func() {
 		if _, err := admin.pool.Exec(context.Background(), "DROP SCHEMA "+schema+" CASCADE"); err != nil {
 			t.Error(err)
 		}
-	}()
+	})
 	cfg, err := pgxpool.ParseConfig(url)
 	if err != nil {
 		t.Fatal(err)
@@ -43,7 +44,7 @@ func TestThreeChildSpawnFanIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Close()
+	t.Cleanup(pool.Close)
 	s := Store{pool}
 	migrations, err := filepath.Glob("../../migrations/*.up.sql")
 	if err != nil {
@@ -58,6 +59,11 @@ func TestThreeChildSpawnFanIn(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	return &s, ctx
+}
+func TestThreeChildSpawnFanIn(t *testing.T) {
+	s, ctx := integrationStore(t)
+	pool := s.pool
 	run, err := s.CreateRun(ctx, "delegate", 100)
 	if err != nil {
 		t.Fatal(err)
