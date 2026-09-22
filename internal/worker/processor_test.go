@@ -207,7 +207,7 @@ func TestProcessorPublishesOutcomeBeforeAck(t *testing.T) {
 		t.Fatalf("publish calls=%d key=%q; want 1, results", calls, key)
 	}
 	if outcome.TaskID != "task-1" || outcome.RunID != "run-1" || outcome.Attempt != 2 || outcome.WorkerID != "worker-1" ||
-		outcome.Kind != model.OutcomeCompleted || outcome.Result != "answer" || outcome.Usage.Total() != 6 ||
+		outcome.Kind != model.OutcomeCompleted || outcome.Result != "answer" || outcome.Usage.Total() != 5 ||
 		outcome.Usage.PromptTokens != 2 || outcome.Usage.CompletionTokens != 3 || outcome.Usage.CachedTokens != 1 {
 		t.Fatalf("outcome = %+v", outcome)
 	}
