@@ -10,6 +10,7 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       // The coordinator runs on 8080; Vite forwards API calls in development.
+      '/cluster': 'http://127.0.0.1:8080',
       '/runs': 'http://127.0.0.1:8080',
     },
   },
