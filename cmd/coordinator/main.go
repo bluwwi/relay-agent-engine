@@ -83,6 +83,7 @@ func main() {
 	}()
 
 	mux := newMux(db, db, db, cfg.Heartbeat, cfg.RunTokenBudget)
+	coord.RegisterInspection(mux, db)
 	mux.Handle("POST /tasks/{id}/replay", coord.ReplayHandler(db))
 	server := &http.Server{
 		Addr:    cfg.HTTPAddr,
