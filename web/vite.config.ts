@@ -12,6 +12,7 @@ export default defineConfig({
       // The coordinator runs on 8080; Vite forwards API calls in development.
       '/cluster': 'http://127.0.0.1:8080',
       '/tasks': 'http://127.0.0.1:8080',
+      '/deliveries': 'http://127.0.0.1:8090',
       '/runs': 'http://127.0.0.1:8080',
     },
   },
