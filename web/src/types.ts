@@ -27,3 +27,11 @@ export type Inspection = Run & {
     result: unknown
   }[]
 }
+export type Worker = {
+  id: string
+  alive: boolean
+  tiers: string[]
+  in_flight: number
+  last_heartbeat: string
+}
+export type Receipt = { message: string }
