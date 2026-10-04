@@ -8,3 +8,20 @@
 * {
   box-sizing: border-box;
 }
+.top {
+  background: #173634;
+  color: white;
+  padding: 18px max(4vw, 20px);
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.top strong {
+  font-size: 25px;
+  letter-spacing: -1px;
+}
+.top span {
+  border-left: 1px solid #66918b;
+  padding-left: 20px;
+  color: #d3e4df;
+}
