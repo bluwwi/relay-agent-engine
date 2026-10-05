@@ -40,3 +40,22 @@ aside,
   gap: 20px;
   min-width: 0;
 }
+.panel {
+  background: white;
+  border: 1px solid #cbd5d1;
+  border-radius: 10px;
+  padding: 20px;
+  min-width: 0;
+}
+.panel header,
+summary,
+.facts,
+nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.panel header {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
