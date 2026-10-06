@@ -92,3 +92,16 @@ pre {
 .panel p {
   margin: 10px 0;
 }
+textarea {
+  display: block;
+  resize: vertical;
+  width: 100%;
+  border: 1px solid #9eafaa;
+  border-radius: 5px;
+  padding: 10px;
+  margin: 6px 0 12px;
+  min-height: 88px;
+}
+form {
+  margin-top: 12px;
+}
