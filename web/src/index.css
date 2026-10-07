@@ -125,3 +125,22 @@ nav button[aria-pressed='true'] {
 .error {
   color: #9a3028;
 }
+.history {
+  max-height: 55vh;
+  overflow: auto;
+}
+.history a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 8px;
+  padding: 12px 6px;
+  border-top: 1px solid #dce3de;
+}
+.history a[aria-current='page'] {
+  background: #e9f3ef;
+}
+.history b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
