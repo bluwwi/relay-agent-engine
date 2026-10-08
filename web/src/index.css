@@ -144,3 +144,15 @@ nav button[aria-pressed='true'] {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.workers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+.workers article {
+  display: grid;
+  gap: 3px;
+  background: #f3f6f3;
+  border-radius: 5px;
+  padding: 10px;
+}
