@@ -156,3 +156,31 @@ nav button[aria-pressed='true'] {
   border-radius: 5px;
   padding: 10px;
 }
+.badge {
+  display: inline-block;
+  width: max-content;
+  align-self: start;
+  border-radius: 4px;
+  background: #e9eceb;
+  padding: 2px 7px;
+  font-size: 11px;
+  color: #40514d;
+}
+.online,
+.completed {
+  background: #d9eee2;
+  color: #205a3c;
+}
+.active,
+.running,
+.pending,
+.blocked {
+  background: #fff0cd;
+  color: #76551c;
+}
+.dead,
+.failed,
+.stale {
+  background: #f7dfda;
+  color: #80352d;
+}
