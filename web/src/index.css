@@ -184,3 +184,10 @@ nav button[aria-pressed='true'] {
   background: #f7dfda;
   color: #80352d;
 }
+.result,
+.detail {
+  margin: 13px 0;
+  background: #f1f6f3;
+  padding: 12px;
+  border-radius: 5px;
+}
