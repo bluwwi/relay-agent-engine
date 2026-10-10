@@ -191,3 +191,9 @@ nav button[aria-pressed='true'] {
   padding: 12px;
   border-radius: 5px;
 }
+nav {
+  flex-wrap: wrap;
+  margin: 18px 0 10px;
+  border-top: 1px solid #dce3de;
+  padding-top: 15px;
+}
