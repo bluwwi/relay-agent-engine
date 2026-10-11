@@ -197,3 +197,23 @@ nav {
   border-top: 1px solid #dce3de;
   padding-top: 15px;
 }
+details {
+  padding: 9px 0;
+  border-bottom: 1px solid #dce3de;
+}
+summary {
+  cursor: pointer;
+  flex-wrap: wrap;
+}
+summary:before {
+  content: '▸';
+  color: #536d65;
+}
+details[open] > summary:before {
+  content: '▾';
+}
+summary b {
+  flex: 1;
+  min-width: 100px;
+  overflow-wrap: anywhere;
+}
