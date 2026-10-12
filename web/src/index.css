@@ -217,3 +217,13 @@ summary b {
   min-width: 100px;
   overflow-wrap: anywhere;
 }
+.tree .tree {
+  border-left: 2px solid #c8d9cf;
+  padding-left: 14px;
+}
+.facts {
+  gap: 18px;
+}
+.inspector > code {
+  display: block;
+}
