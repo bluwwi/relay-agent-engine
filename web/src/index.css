@@ -255,3 +255,7 @@ summary b {
   border-radius: 4px;
   font-size: 14px;
 }
+:focus-visible {
+  outline: 3px solid #167f71;
+  outline-offset: 2px;
+}
