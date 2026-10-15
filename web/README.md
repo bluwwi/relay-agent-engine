@@ -1,32 +1,15 @@
-# React + TypeScript + Vite
+# Relay testing console
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Start the services from the repository root:
 
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```powershell
+docker compose --env-file deploy/.env.example -f deploy/docker-compose.yml up -d --build
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+From `web`, run `npm ci` and `npm run dev`, then open http://localhost:5173. The development proxy forwards coordinator requests to port 8080 and receipt queries to port 8090.
+
+Submit a goal or choose one of the latest 100 runs. Each run has a shareable hash URL. Expand a task to inspect its result, worker, and attempt. The Events and Tool effects tabs show the latest 200 records of each kind. Receipts come directly from the notifier and last for its process lifetime.
+
+The console polls live services. With a blank model key, workers return their scripted answer. A dead root exposes the replay action. The coordinator checks eligibility when you request replay.
+
+Run `npm run lint` and `npm run build` to verify the frontend.
