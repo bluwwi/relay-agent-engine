@@ -1,0 +1,7 @@
+Relay uses desktop design tokens, color palettes, theme utilities and adapted
+board and keyboard controls from OrchestratorInc/agent-orchestrator
+at b5b38ce3874ba7d38a56e521166b1434efbb655a (Apache License 2.0).
+https://github.com/OrchestratorInc/agent-orchestrator
+
+Changes include browser theme preferences, Relay branding, run grouping,
+and controls for Relay tasks and workers.
