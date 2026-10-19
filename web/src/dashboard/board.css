@@ -1,0 +1,246 @@
+/* Board lanes and card spacing adapted for Relay under Apache-2.0. */
+.board-page,
+.workers-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+.toolbar {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.search {
+  padding: 0 9px;
+  border-radius: var(--radius-md);
+  background: var(--input);
+  min-width: 0;
+  color: var(--muted-foreground);
+  height: 30px;
+}
+.search input {
+  flex: 1;
+  width: 100%;
+  color: var(--foreground);
+  padding: 0;
+}
+.search:focus-within,
+.group-select:focus-within {
+  box-shadow: 0 0 0 1px var(--ring);
+}
+.search input:focus-visible,
+.group-select select:focus-visible {
+  outline: none;
+}
+.search input::placeholder {
+  color: var(--color-text-passive);
+}
+.toolbar .search {
+  width: min(275px, 45%);
+}
+.group-select {
+  position: relative;
+  flex: none;
+  color: var(--muted-foreground);
+}
+.group-select select {
+  appearance: none;
+  padding: 5px 24px 5px 28px;
+}
+.group-select option {
+  background: var(--popover);
+  color: var(--foreground);
+}
+.group-select svg {
+  position: absolute;
+  pointer-events: none;
+  left: 7px;
+  width: 14px;
+}
+.group-select svg:last-child {
+  right: 5px;
+  left: auto;
+}
+.segments,
+.group-select {
+  border-radius: var(--radius-md);
+  background: var(--input);
+}
+.segments {
+  padding: 3px;
+  gap: 2px;
+}
+.segments button {
+  height: 24px;
+  padding: 0 7px;
+  justify-content: center;
+}
+.segments button[aria-pressed='true'] {
+  background: var(--popover);
+  box-shadow: 0 1px 3px #0002;
+  color: var(--foreground);
+}
+.lanes {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.board {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(245px, 1fr);
+  grid-template-rows: 100%;
+}
+.lane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.board .lane + .lane {
+  border-left: 1px solid var(--border);
+}
+.lane header {
+  height: 48px;
+  flex: none;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border);
+  gap: 10px;
+}
+.lane h2 {
+  font-size: 12px;
+  font-weight: 500;
+}
+.lane header span {
+  margin-left: auto;
+  color: var(--color-text-passive);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.swatch-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  background: var(--signal, var(--muted-foreground));
+  border-radius: 50%;
+}
+[data-lane='today'],
+[data-lane='active'],
+[data-status='active'] {
+  --signal: var(--color-status-working);
+}
+[data-lane='yesterday'] {
+  --signal: var(--color-status-merged);
+}
+[data-lane='earlier'] {
+  --signal: var(--color-status-in-review);
+}
+[data-lane='completed'],
+[data-status='completed'] {
+  --signal: var(--color-status-ready);
+}
+[data-lane='failed'],
+[data-status='failed'] {
+  --signal: var(--color-status-needs-you);
+}
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+}
+.board .cards {
+  overflow: auto;
+}
+.run-card {
+  position: relative;
+}
+.run-card > a {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 11px 13px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 8px;
+  align-items: center;
+}
+.run-card > a:hover {
+  border-color: var(--ring);
+}
+.card-goal {
+  grid-column: 1/-1;
+  padding-right: 26px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.15px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.card-id {
+  grid-column: 1/-1;
+  font: 11px var(--font-family-mono);
+  color: var(--muted-foreground);
+  margin-bottom: 7px;
+}
+.card-state,
+time {
+  gap: 5px;
+  font-size: 11px;
+}
+.card-state {
+  color: var(--signal);
+  font-weight: 500;
+}
+time {
+  color: var(--muted-foreground);
+}
+.run-card svg.lucide {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2;
+}
+.copy-id {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  opacity: 0;
+}
+.run-card:hover .copy-id,
+.run-card:focus-within .copy-id {
+  opacity: 1;
+}
+.list .cards {
+  padding: 0;
+  gap: 0;
+}
+.list .run-card > a {
+  border-radius: 0;
+  border-width: 0 0 1px;
+  padding: 12px 44px 12px 16px;
+  grid-template-columns: minmax(0, 1fr) 100px 100px auto;
+}
+.list .card-goal,
+.list .card-id {
+  grid-column: auto;
+  margin: 0;
+}
+.list .lane header {
+  background: var(--sidebar);
+}
+.empty {
+  margin: auto;
+  text-align: center;
+  color: var(--muted-foreground);
+}
+.empty h2 {
+  color: var(--foreground);
+  font-size: 18px;
+  margin-bottom: 6px;
+}
+.empty button {
+  color: var(--color-brand-logo-text);
+}
