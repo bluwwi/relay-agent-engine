@@ -117,6 +117,12 @@ function TimelineEntry({ entry }) {
       return <li className="tl">Spawned {entry.children} subtasks and is waiting for them</li>;
     case 'resumed':
       return <li className="tl">Its subtasks finished; queued to resume</li>;
+    case 'requeued':
+      return (
+        <li className="tl tl-retried">
+          {entry.expired ? 'Lease expired. Queued for another worker.' : 'Dispatch restored.'}
+        </li>
+      );
     case 'retried':
       return (
         <li className="tl tl-retried">
@@ -133,7 +139,7 @@ function TimelineEntry({ entry }) {
     case 'cancelled':
       return <li className="tl tl-cancelled">{cancelledText(entry)}</li>;
     case 'replayed':
-      return <li className="tl">Started over by hand with an empty journal</li>;
+      return <li className="tl">Root replay requested</li>;
     default:
       return null;
   }
