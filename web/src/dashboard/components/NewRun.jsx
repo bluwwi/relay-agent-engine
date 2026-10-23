@@ -1,44 +1,53 @@
 import { useState } from 'react';
+import { ArrowUp } from 'lucide-react';
 import { createRun } from '../api.js';
+import Shortcut from './Shortcut';
 
 export default function NewRun({ onCreated }) {
   const [goal, setGoal] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-
-  const submit = async (event) => {
+  async function submit(event) {
     event.preventDefault();
-    if (!goal.trim()) return;
+    if (!goal.trim() || busy) return;
     setBusy(true);
     setError('');
     try {
-      const runId = await createRun(goal.trim());
-      setGoal('');
-      onCreated(runId);
+      onCreated(await createRun(goal.trim()));
     } catch (err) {
       setError(err.message);
     } finally {
       setBusy(false);
     }
-  };
-
+  }
   return (
-    <form className="new-run" onSubmit={submit}>
-      <label htmlFor="goal">New run</label>
+    <form className="composer" onSubmit={submit}>
       <textarea
         id="goal"
-        rows={3}
+        aria-label="Goal"
+        rows={5}
         value={goal}
+        disabled={busy}
         placeholder="What should the agent do?"
-        onChange={(event) => setGoal(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) submit(event);
+        onChange={(e) => setGoal(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) submit(e);
         }}
       />
-      {error && <p className="form-error">{error}</p>}
-      <button type="submit" disabled={busy || !goal.trim()}>
-        {busy ? 'Starting…' : 'Start run'}
-      </button>
+      {error && <p role="alert">{error}</p>}
+      <footer>
+        <Shortcut
+          keys={[navigator.platform.includes('Mac') ? '⌘' : 'Ctrl', 'Enter']}
+        />
+        <button
+          className="primary"
+          disabled={busy || !goal.trim()}
+          type="submit"
+        >
+          {busy ? 'Starting…' : 'Start run'}
+          <ArrowUp />
+        </button>
+      </footer>
     </form>
   );
 }
