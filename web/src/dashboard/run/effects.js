@@ -25,7 +25,7 @@ export function effectNote(effect, state = effectState(effect)) {
     case 'taken-over':
       return `Its first worker stopped partway through. ${effect.tool} is safe to repeat, so ${effect.worker} ran it again: the one way a call can run twice, shown rather than hidden.`;
     case 'unknown':
-      return 'Its worker stopped partway through, so whether it ran is unknown. A tool that is safe to repeat is taken over; any other is never run again, and its task gives up instead.';
+      return 'This task ended without a saved tool result. Check the receiver before replaying.';
     default:
       return '';
   }

@@ -1,5 +1,4 @@
 import { taskLabel } from '../run/labels.js';
-import { workerColor } from '../run/workers.js';
 import { claimCount, effectLabel, effectNote, effectState } from '../run/effects.js';
 import { count } from '../format.js';
 import { StatusIcon } from './icons.jsx';
@@ -32,7 +31,7 @@ export default function EffectsPanel({ effects, error, tasks, filePaths, onSelec
         <ol className="effects-list">
           {effects.map((effect) => (
             <EffectRow
-              key={`${effect.task_id}/${effect.step}/${effect.tool}`}
+              key={`${effect.task_id}/${effect.step}/${effect.tool}/${effect.claimed_at}`}
               effect={effect}
               task={tasks[effect.task_id]}
               hasFile={Boolean(effect.target) && filePaths.has(effect.target)}
@@ -67,9 +66,6 @@ function EffectRow({ effect, task, hasFile, onSelectTask, onOpenFile }) {
         {task ? taskLabel(task.prompt) : 'Task'}
       </button>
       <span className="effect-step">step {effect.step}</span>
-      <span className="effect-worker">
-        <span className="swatch" style={{ background: workerColor(effect.worker) }} /> {effect.worker}
-      </span>
       <span className="effect-state">{effectLabel[state]}</span>
       {note && <p className="effect-note">{note}</p>}
     </li>
