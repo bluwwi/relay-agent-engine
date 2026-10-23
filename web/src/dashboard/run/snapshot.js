@@ -18,7 +18,17 @@ export function fromInspection(view) {
   }
   run.lastSeq = 0;
   for (const event of [...view.events].sort((a, b) => a.seq - b.seq)) {
-    if (event.type === 'task_replayed') {
+    if (event.seq <= run.lastSeq) continue;
+    if (event.type === 'task_requeued') {
+      run.lastSeq = event.seq;
+      const task = run.tasks[event.payload?.task_id];
+      if (task)
+        task.timeline.push({
+          kind: 'requeued',
+          expired: event.payload.previous_status === 'running',
+        });
+    } else if (event.type === 'task_replayed') {
+      run.lastSeq = event.seq;
       const task = run.tasks[event.payload?.task_id];
       if (task) task.timeline.push({ kind: 'replayed' });
     } else {
