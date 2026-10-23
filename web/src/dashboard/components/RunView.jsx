@@ -35,6 +35,7 @@ export default function RunView({ runId, cluster }) {
     tool: e.tool_name,
     step: e.step_seq,
     done: e.result !== null,
+    stale: e.result === null && run.tasks[e.task_id]?.status === 'dead',
     target: e.result?.path ?? '',
   }));
   const files = [
@@ -91,7 +92,7 @@ export default function RunView({ runId, cluster }) {
               'connection connection-' + (error ? 'reconnecting' : 'polling')
             }
           >
-            <span className="dot" /> {error ? 'Reconnecting' : 'Live (polling)'}
+            <span className="dot" /> {error ? 'Reconnecting' : 'Live'}
           </span>
           {root?.status === 'dead' && (
             <button type="button" disabled={pending} onClick={replay}>
