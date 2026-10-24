@@ -1,62 +1,53 @@
-import { useEffect, useState } from 'react';
-import { listRuns } from '../api.js';
-import { taskLabel } from '../run/labels.js';
-import { ago, statusText } from '../format.js';
+import { taskLabel } from '../run/labels';
+import { ago } from '../format';
+import { useState } from 'react';
+import { Search } from 'lucide-react';
+import { matchingRuns } from '../run/groups';
 
-const REFRESH_MS = 4000;
-
-export default function RunList({ selectedId, onSelect, refreshKey }) {
-  const [runs, setRuns] = useState(null);
-  const [error, setError] = useState('');
-  const [filter, setFilter] = useState('');
-
-  useEffect(() => {
-    let controller = new AbortController();
-    const load = () => {
-      controller.abort();
-      controller = new AbortController();
-      listRuns(controller.signal)
-        .then((list) => {
-          setRuns(list);
-          setError('');
-        })
-        .catch((err) => {
-          if (err.name !== 'AbortError') setError('Coordinator unreachable');
-        });
-    };
-    load();
-    const timer = setInterval(load, REFRESH_MS);
-    return () => {
-      clearInterval(timer);
-      controller.abort();
-    };
-  }, [refreshKey]);
-
+export default function RunList({
+  runs,
+  selectedId,
+  search = false,
+  onSelect,
+}) {
+  const [query, setQuery] = useState('');
+  const visible = matchingRuns(runs, query);
   return (
-    <nav className="runs" aria-label="Runs">
-      <h2>Runs</h2>
-      <input type="search" aria-label="Filter runs" placeholder="Filter runs" value={filter} onChange={event => setFilter(event.target.value)} />
-      {error && <p className="runs-error">{error}</p>}
-      {runs === null && !error && <p className="muted">Loading…</p>}
-      {runs?.length === 0 && <p className="muted">No runs yet. Start one above.</p>}
-      <ul>
-        {runs?.filter(run => (run.goal + run.id).toLowerCase().includes(filter.trim().toLowerCase())).map((run) => (
-          <li key={run.id}>
-            <button
-              type="button"
-              className={`run-item${run.id === selectedId ? ' run-item-selected' : ''}`}
-              onClick={() => onSelect(run.id)}
-              aria-current={run.id === selectedId ? 'page' : undefined}
-              title={`${statusText[run.status]} · ${taskLabel(run.goal)}`}
-            >
-              <span className={`status-dot status-dot-${run.status}`} aria-hidden="true" />
-              <span className="sr-only">{statusText[run.status]}: </span>
-              <span className="run-item-goal">{taskLabel(run.goal)}</span>
-              <span className="run-item-when">{ago(run.submitted_at)}</span>
-            </button>
-          </li>
+    <>
+      {search && (
+        <label className="search">
+          <Search />
+          <input
+            type="search"
+            aria-label="Search runs"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search by goal or run ID"
+          />
+        </label>
+      )}
+      <nav
+        className="recent"
+        aria-label={search ? 'Search results' : 'Recent runs'}
+      >
+        {visible.map((run) => (
+          <a
+            key={run.id}
+            href={'#/runs/' + run.id}
+            data-status={run.status}
+            onClick={onSelect}
+            aria-current={run.id === selectedId ? 'page' : undefined}
+            title={run.goal}
+          >
+            <i className="swatch-dot" aria-label={run.status} />
+            <span>{taskLabel(run.goal)}</span>
+            {search && <small>{ago(run.submitted_at)}</small>}
+          </a>
         ))}
-      </ul>
-    </nav>
+        {!visible.length && (
+          <p className="muted">{query ? 'No matching runs' : 'No runs yet'}</p>
+        )}
+      </nav>
+    </>
   );
 }

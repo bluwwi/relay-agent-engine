@@ -1,7 +1,12 @@
-// Each worker keeps one colour everywhere on the page, so a task that moves to
-// another worker visibly changes colour. worker-1 … worker-8 get the palette
-// in order; any other name hashes to a slot.
-const PALETTE = ['#2563eb', '#d97706', '#059669', '#9333ea', '#db2777', '#0891b2', '#65a30d', '#4f46e5'];
+// Numbered workers cycle through the active theme. Other IDs hash to a stable slot.
+const PALETTE = [
+  'working',
+  'in-review',
+  'ready',
+  'merged',
+  'validating',
+  'needs-you',
+].map((name) => 'var(--color-status-' + name + ')');
 
 export function workerColor(workerId) {
   if (!workerId) return null;

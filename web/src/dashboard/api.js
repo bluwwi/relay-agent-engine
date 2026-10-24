@@ -1,8 +1,5 @@
 import { request } from '../api.ts';
 
-export function listRuns(signal) {
-  return request('/runs', { signal });
-}
 export function getCluster(signal) {
   return request('/cluster', { signal });
 }
